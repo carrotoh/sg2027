@@ -5,52 +5,790 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title> </title>
+<link rel="preload" href="./DeltaDotumKR.ttf" as="font" type="font/ttf" crossorigin>
 <style>
-:root{color-scheme:dark;--bg:#224140;--ink:#bb0517}*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;background:var(--bg)}body{min-height:100vh;min-height:100dvh;display:grid;place-items:center}form{display:flex;gap:clamp(9px,3vw,16px);margin:0;padding:0}input{appearance:none;-webkit-appearance:none;width:clamp(48px,15vw,65px);height:clamp(48px,15vw,65px);padding:0;border:1.5px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);caret-color:var(--ink);font:400 28px/1 Arial,sans-serif;text-align:center;outline:none;box-shadow:none}input:focus{border-width:2px}form.shake{animation:shake .44s ease-in-out}@keyframes shake{0%,100%{transform:translateX(0)}15%,45%,75%{transform:translateX(-9px)}30%,60%,90%{transform:translateX(9px)}}@media(prefers-reduced-motion:reduce){form.shake{animation:none}}
+@font-face{font-family:"DeltaDotumKR";src:url("./DeltaDotumKR.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+:root{
+  color-scheme:dark;
+  --bg:#224140;
+  --ink:#bb0517;
+  --text:#fff;
+  --credit-font:"DeltaDotumKR",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --duration:820ms;
+  --ease:cubic-bezier(.22,.76,.22,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
+#viewport{position:fixed;inset:0;width:100%;height:100%;height:100dvh;overflow:hidden;outline:none}
+#viewport.unlocked{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#track{height:100%;width:100%;transform:translate3d(0,0,0);transition:transform var(--duration) var(--ease);will-change:transform}
+.panel{height:100%;width:100%;position:relative;overflow:hidden;display:grid;place-items:center;background:var(--bg);padding:24px 20px;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+form{display:flex;gap:clamp(9px,3vw,16px);margin:0;padding:0}
+input{appearance:none;-webkit-appearance:none;width:clamp(48px,15vw,65px);height:clamp(48px,15vw,65px);padding:0;border:1.5px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);caret-color:var(--ink);font:400 28px/1 Arial,sans-serif;text-align:center;outline:none;box-shadow:none}
+input:focus{border-width:2px}
+form.shake{animation:shake .44s ease-in-out}
+@keyframes shake{0%,100%{transform:translateX(0)}15%,45%,75%{transform:translateX(-9px)}30%,60%,90%{transform:translateX(9px)}}
+/* 1080px design reference: 25pt / 35pt / 55pt line height.
+   Scale all values together for small displays; cap at 650px design width. */
+.credit-content{width:min(100%,650px);display:flex;flex-direction:column;align-items:center;gap:clamp(20px,4vh,36px);text-align:left;color:var(--text);font-family:var(--credit-font);font-weight:400;word-break:keep-all;overflow-wrap:break-word;--title-size:clamp(11px,3.08642vw,20.06px);--body-size:clamp(14px,4.32099vw,28.09px);--body-leading:clamp(22px,6.79012vw,44.14px)}
+.credit-copy{width:100%;display:flex;flex-direction:column;gap:clamp(8px,1.5vh,16px);text-align:left}
+.credit-title{margin:0;font-size:var(--title-size);line-height:1.4;font-weight:400;opacity:.7}
+.credit-body{margin:0;font-size:var(--body-size);line-height:var(--body-leading);font-weight:400;opacity:1;white-space:pre-line}
+.credit-image{display:block;position:relative;align-self:flex-start;width:var(--image-width,80%);max-width:100%;aspect-ratio:16/10;overflow:hidden;background:white}
+.credit-image img{display:block;width:100%;height:auto;object-fit:contain;pointer-events:none}
+.credit-image img[hidden]{display:none}
+/* Animate individual visual lines without changing the original paragraph layout. */
+.credit-title,.credit-body{position:relative}
+.credit-line-source{display:block;white-space:inherit}
+.credit-line-ready .credit-line-source{color:transparent}
+.credit-line-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;white-space:normal}
+.credit-line{position:absolute;left:0;right:0;overflow:hidden}
+.credit-line-ink{display:block;white-space:nowrap;line-height:inherit;color:var(--text);opacity:0;transform:translate3d(0,100%,0)}
+.credit-line.is-visible .credit-line-ink{animation:credit-line-rise 460ms cubic-bezier(.2,.7,.2,1) var(--line-delay,0ms) both}
+@keyframes credit-line-rise{from{opacity:0;transform:translate3d(0,100%,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@media(prefers-reduced-motion:reduce){.credit-line-ready .credit-line-source{color:inherit}.credit-line-layer{display:none}}
+
+/* The title is the only image aligned to the center. */
+.title-credit .credit-image{align-self:center;max-height:calc(100dvh - 100px)}
+.title-credit .credit-image img{max-height:calc(100dvh - 100px)}
+.original-trigger{border:0;padding:0;border-radius:0;cursor:zoom-in;color:inherit}
+.original-trigger:focus-visible{outline:2px solid var(--text);outline-offset:4px}
+#original-viewer{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;background:#101c1b;color:white;overscroll-behavior:none}
+#original-viewer::backdrop{background:#101c1b}
+#original-viewer[open]{display:flex;flex-direction:column}
+.original-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
+.original-toolbar button{appearance:none;border:0;background:transparent;color:white;font:400 16px/1.2 Arial,sans-serif;padding:10px;cursor:pointer}
+.original-toolbar button:focus-visible{outline:1px solid white}
+.original-stage{overflow:auto;flex:1;min-height:0;padding:12px;touch-action:pan-x pan-y pinch-zoom}
+#original-view-image{display:block;width:auto;height:auto;max-width:100%;max-height:calc(100dvh - 86px);margin:auto;object-fit:contain;cursor:zoom-in}
+.original-stage.zoomed #original-view-image{max-width:none;max-height:none;cursor:zoom-out}
+#original-placeholder{background:white;width:min(80%,650px);aspect-ratio:16/10;margin:auto}
+#original-placeholder[hidden],#original-view-image[hidden]{display:none}
+
+/* Each credit panel owns its scrolling. The next panel is never reached
+   by native scroll; only a fresh gesture at the current panel's edge. */
+.panel.credit{display:block;padding:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:none;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent;-webkit-overflow-scrolling:touch}
+.credit-scroll{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:clamp(36px,7vh,80px) 20px;padding:max(clamp(36px,7vh,80px),env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(clamp(36px,7vh,80px),env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+.credit-content>*{flex-shrink:0}
+.credit-title,.credit-body{width:100%}
+.credit-title+.credit-body{margin-top:calc(-1 * clamp(8px,1.5vh,16px))}
+.credit-body{overflow-wrap:anywhere}
+.credit-body.credit-note{font-size:var(--title-size);line-height:1.5;opacity:.5;margin-top:calc(-1 * clamp(12px,2vh,24px))}
+
+
+.credit.entering .credit-content{animation:rise-in 1100ms cubic-bezier(.18,.75,.27,1) both,content-fade-in 1300ms linear both}
+
+.credit.entering-back .credit-content{animation:rise-back 850ms cubic-bezier(.22,.76,.22,1) both,content-fade-in 1300ms linear both}
+.credit.leaving .credit-content,.lock-panel.leaving form{animation:content-fade-out 420ms linear both}
+@keyframes rise-in{0%{transform:translate3d(0,24vh,0)}72%{transform:translate3d(0,-8px,0)}100%{transform:translate3d(0,0,0)}}
+@keyframes content-fade-in{0%,28%{opacity:0}100%{opacity:1}}
+@keyframes content-fade-out{0%{opacity:1}100%{opacity:0}}
+@keyframes text-rise{0%{transform:translate3d(0,12vh,0)}72%{transform:translate3d(0,-3px,0)}100%{transform:translate3d(0,0,0)}}
+@keyframes rise-back{0%{transform:translate3d(0,-10vh,0)}100%{transform:translate3d(0,0,0)}}
+@media(max-height:500px){.credit-content{gap:12px;--title-size:12px;--body-size:15px;--body-leading:23.57px}}
+@media(prefers-reduced-motion:reduce){#track{transition:none}.credit.entering .credit-content,.credit.entering .credit-copy,.credit.entering-back .credit-content,.credit.leaving .credit-content,.lock-panel.leaving form,form.shake{animation:none}}
 </style>
 </head>
 <body>
+<main id="viewport" tabindex="-1">
+ <div id="track">
+  <section class="panel lock-panel" aria-label="비밀번호 입력">
 <form id="lock" autocomplete="off" novalidate>
-<input aria-label="첫 번째 숫자" type="text" inputmode="numeric" maxlength="2" autocomplete="off" spellcheck="false">
-<input aria-label="두 번째 숫자" type="text" inputmode="numeric" maxlength="2" autocomplete="off" spellcheck="false">
-<input aria-label="세 번째 숫자" type="text" inputmode="numeric" maxlength="2" autocomplete="off" spellcheck="false">
-<input aria-label="네 번째 숫자" type="text" inputmode="numeric" maxlength="2" autocomplete="off" spellcheck="false">
+<input aria-label="첫 번째 숫자" type="text" inputmode="numeric" maxlength="1" autocomplete="off" spellcheck="false">
+<input aria-label="두 번째 숫자" type="text" inputmode="numeric" maxlength="1" autocomplete="off" spellcheck="false">
+<input aria-label="세 번째 숫자" type="text" inputmode="numeric" maxlength="1" autocomplete="off" spellcheck="false">
+<input aria-label="네 번째 숫자" type="text" inputmode="numeric" maxlength="1" autocomplete="off" spellcheck="false">
+<input aria-label="다섯 번째 숫자" type="text" inputmode="numeric" maxlength="1" autocomplete="off" spellcheck="false">
 </form>
+  </section>
+  <section class="panel credit title-credit" aria-label="타이틀" data-section="00" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <div class="credit-image"><img data-src="title.png" alt="" hidden></div>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="00. 기획 및 컨셉" data-section="01" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">00. 기획 및 컨셉</h2>
+     <p class="credit-body">초기 컨셉의 가제는 SCREEN-SHOT.
+
+눈으로 스크린샷을 찍듯 시간을 찍었다는 의미로 대략적인 뼈대만
+세워두었으나 데뷔카페 준비와 겹치면서 잠시 홀딩.</p>
+     <div class="credit-image"><img data-src="01.png" alt="" hidden></div>
+     <p class="credit-body">데카 종료 후 다시 작업을 시작하면서 가장 먼저 고려한 건
+데카와 겹치지 않는 T&amp;M이었는데 기존에 구상했던 SCREEN-SHOT이
+파스텔톤의 가벼운 컨셉이었기 때문에 아싸리 다른 방향으로 가고 싶었음
+
+그래서 아예 빈티지한 홍콩/중국 영화, 하드보일드 느와르를 중심으로
+디자인을 전개해 보기로...
+
+컨셉에 맞는 타이틀을 고민하다
+이백의 월하독작에 꽂혀 아버지께
+필사를 요청드렸습니다
+전 알아주는 악필이라 도저히 자신이 없었거든요,,,,</p>
+     <div class="credit-image"><img data-src="02.png" alt="" hidden></div>
+     <p class="credit-body">해당 필사를 중심으로 본격적인 무드보드 아카이빙 시작.</p>
+     <div class="credit-image"><img data-src="02_1.png" alt="" hidden></div>
+     <p class="credit-body">타이틀 후보군도 꽤 많았는데 세 사람, 시간, 영원함 중
+어떤 키워드를 중심으로 가져갈지 고민하다
+‘아직 오지 않은 날들을 위하여’라는 책의 제목이 마음에 들어 차용했어요.
+
+물론 책의 내용과는 하등 관련이 없으나...
+앞으로도 오랜 시간 함께할 아티스트에 대한 신뢰와 애정을 담기에 적절한 제목이라고 생각했읍니다.
+
+영어 원제는 [A Brief of Eternity]였으나
+Eternity만 불어인 Eternité로 변경했어요.
+
+이유는 딱히 없습니다,,, 어감도 생긴 것도 이쪽이 더 예뻐서.</p>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="01. 캘린더" data-section="02" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">01. 캘린더</h2>
+     <div class="credit-image"><img data-src="03.png" alt="" hidden></div>
+     <p class="credit-body">초기에는 홍콩 특유의 야경을 표현하고자
+오버레이 효과나 텍스처를 상당히 많이 입혔었는데,
+문제는 이게 실제 인쇄물에 얼마나 구현될지 미지수라는 것.</p>
+     <div class="credit-image"><img data-src="04.png" alt="" hidden></div>
+     <p class="credit-body">어설프게 구현될 바에는 안 하느니만 못할 수도 있고...
+무엇보다 시그를 구매하시는 분들이 원하는 건
+제 개인적인 디자인 취향이 아닌 팬굿즈로서의 성격이 살아있는
+결과물일 것이란 판단하에 그래픽 요소를 상당 부분 덜어내고
+멤버들 위주의 레이아웃으로 수정.
+
+
+또, 캘린더에 소소한 이스터에그를 넣어도 재밌겠다 싶어서
+고민 후 적용해봤읍니다
+
+지금 이 페이지를 보고 계신다면 아마 이미 알고 계시겠지만...</p>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="02. 포토북" data-section="03" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">02. 포토북</h2>
+     <div class="credit-image"><img data-src="05.png" alt="" hidden></div>
+     <p class="credit-body">초반에는 메인 컨셉에 맞춰 직접적이지는 않지만 &#x27;무언가&#x27;를
+연상케 하는 메타포를 표지에 사용하고자 했습니다.
+
+그러다 캘린더에 시크릿 코드를 숨기고 포토북에 연결하는 과정에서
+표지 디자인의 방향성도 함께 변경.
+
+오타 → 비밀 코드 → 미끼 → 루어 → 물밑
+
+대략 이런 순서로 흐름을 설계.
+
+각 구성품이 별개의 디자인으로 끝나기보다는
+어느 정도 연결성을 가지고 있었으면 했거든요.</p>
+     <div class="credit-image"><img data-src="06.png" alt="" hidden></div>
+     <p class="credit-body">내지의 경우 촬영 시점이나 공연 순서가 아닌
+색조의 흐름을 기준으로 사진을 배치했습니다.
+
+공연마다 조명의 색이나 분위기가 다르고 보정 방향도 조금씩 다르다 보니
+시간 순서대로 배치하면 중간중간 유독 튀는 페이지가 생기더라고요.
+어느 한 페이지가 전체적인 흐름을 끊지 않도록
+사진의 색조와 명도를 기준으로 순서를 조정.</p>
+     <div class="credit-image"><img data-src="07.png" alt="" hidden></div>
+     <p class="credit-body">수요조사 당시 별생각 없이 40P로 견적을 받았는데
+제가 생각한 40장을 제작하려면 80P로 넣어야 한다는 사실을
+실제 발주 단계에서 알아버렸답니다....^^*
+
+20장으로 줄일까하다 걍 계획대로 진행했습니다
+
+처음엔 간단한 브로셔 수준의 포토북을 구상했는데
+덕분에 탄탄한 두께감이 나와줘서 결과적으로는 만족스러웠어요.</p>
+     <div class="credit-image"><img data-src="07-1.png" alt="" hidden></div>
+     <p class="credit-body">사실 계획엔 없었던 구성요소.
+별 생각없이 스티커는 opp에 포장하면 되겠지~생각하고있다가
+진행과정에서 전체 라인업과 반짝거리는 투명 opp가 잘 안붙는 것 같아서...
+
+포토북과 띠지 사이에 스티커를 끼워 넣으면
+별도의 포장재 없이 수납할 수 있겠다는 막연한 생각으로 작업했읍니다
+
+근데 막상 만들고보니
+어....이거 스티커 넣음 안될 것 같은데스러운 결과물이 나와버려서
+스티커 수납의 기능은 과감히 유기했답니다</p>
+     <div class="credit-image"><img data-src="07-2.png" alt="" hidden></div>
+     <p class="credit-body">뒤가 살며시 비치는 트레이싱지를 사용해 표지 일러스트에 스크린톤을 얹은 느낌으로 표현해봤어요</p>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="03. 개인 포스터" data-section="05" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">03. 개인 포스터</h2>
+     <div class="credit-image"><img data-src="08.png" alt="" hidden></div>
+     <p class="credit-body">이번 프로젝트의 시각적인 테마이자 가장 먼저 작업한 구성품.
+
+메인 컬러의 채도가 상당히 높은 편이라 그래픽 요소는 최소화하고
+대비를 강하게 가져가는 방향으로 결정.
+
+하나의 영화에서 나온
+각각의 등장인물 개인포스터 느낌으로 작업해봤답니다
+
+개인적으로 유광보다는 무광을 선호해서 무광 코팅으로 진행하긴 했으나
+지금 생각해 보면 코팅 없이 빈티지한 질감의 종이에 출력했어도
+컨셉상 잘 어울렸을 것 같다는 아쉬움이 조금 있습니다.
+
+다음에 비슷한 컨셉으로 작업하게 된다면
+용지 선택부터 조금 다르게 가져가 볼 듯.</p>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="04. 시크릿 포스터" data-section="06" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">04. 시크릿 포스터</h2>
+     <button type="button" class="credit-image original-trigger" data-original="09_1.png" aria-label="시크릿 포스터 원본 이미지 열기"><img data-src="09.png" alt="시크릿 포스터" hidden></button>
+     <p class="credit-body credit-note">* 터치하면 원본 사이즈의 이미지를 확인하실 수 있습니다.</p>
+     <p class="credit-body">현재까지 촬영한 대략 1,200장의 사진을 명도별로 분류한 뒤
+그리드 안에 박규봉의 형태가 나오도록 배치하는 방식으로 제작했습니다.
+물론 사진 분류는 직접하면 사람살려될 것 같아 지피티 선생님께 부탁드렸습니다</p>
+     <div class="credit-image"><img data-src="09_1.png" alt="" hidden></div>
+     <p class="credit-body">초기에는 흑백으로 작업하려고 했으나(이게 더 쉬움)
+개별 사진이 가진 색감까지 없애버리기는 아쉬워 컬러 모자이크로 변경.
+
+검은 영역은 짙은 블루나 퍼플 계열의 사진으로,
+밝은 영역은 공연 조명, 피부색이 밝게 표현된 사진들로 채웠습니다.</p>
+     <div class="credit-image"><img data-src="09_2.png" alt="" hidden></div>
+     <p class="credit-body">멀리서 봤을 때 박규봉의 형태가 명확하게 보여야 하는 동시에
+개별 사진도 어느 정도 식별될 수 있도록 그리드 크기도 여러 차례 조정.
+
+다만 패키지 박스의 사이즈가 한정되어 있고 접지 가공 역시
+횡방향으로만 가능했기 때문에 최종적으로는 A4 사이즈로 제작했습니다.
+
+들어간 사진의 수가 워낙 많다 보니 더 큰 용지에 출력했으면 좋았을 것 같음....</p>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="05. 반지" data-section="07" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">05. 반지</h2>
+     <div class="credit-image"><img data-src="10.png" alt="" hidden></div>
+     <p class="credit-body">사실 반지를 구매하시면 시그가 딸려와요, 수준의 존재감이지 않았나 싶습니다.
+
+몇 년 전부터 에픽하이 악세서리 비공굿에 대한 제작 계획은 꾸준히 있었는데
+단가와 최소 주문 수량 때문에 선뜻 손대지 못하다가 금년도에 한번 시도해 봤어요</p>
+     <div class="credit-image"><img data-src="10-1.png" alt="" hidden></div>
+     <p class="credit-body">처음에는 역시 에픽은 블랙이지~ 했으나 생각보다 실버를 원하시는 분들이 많아서 실버로 변경.
+
+다른 시그에 포함된 반지들을 찾아보니 오픈링으로 많이 제작하시더라구요.
+사이즈 조절이 가능하다는 점은 좋으나 그만큼 형태 변형도 쉽고
+개인적으로 오픈링의 착용감을 썩 좋아하지 않아서 그냥 고정 사이즈로 제작했습니다.
+
+국내 여성의 평균 사이즈를 참고,
+약지에서 새끼손가락 정도에 착용하는 것을 염두에 두긴했는데
+잘 맞았으면 좋겠네요....</p>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="06. 포토카드 홀더" data-section="08" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">06. 포토카드 홀더</h2>
+     <div class="credit-image"><img data-src="11.png" alt="" hidden></div>
+     <p class="credit-body">스티커와 포카를 OPP에 포장하려 했는데
+컨셉을 잡고 보니 패키지 내부에 비닐을 쓰기가 너무 싫어서 급하게 제작했습니다.
+
+하는 김에 자필 넘버링도 넣으면 괜찮겠다 싶어서 홀더 겸 한정판 보증서 정도의 느낌으로 작업.
+
+별도의 인쇄 없이 용지 자체의 컬러와 질감, 형압만으로 디자인을 구성했는데 개인적으로 소재 조합 자체는 마음에 듭니다.</p>
+     <div class="credit-image"><img data-src="11-1.png" alt="" hidden></div>
+     <p class="credit-body">초반엔 이렇게 선물상자 느낌으로 봉인하려했는데
+아무리봐도 안예뻐서 그냥 한쪽 끝에 작은 포인트로만 존재하도록 수정했어요
+
+너무 급하게 작업한 탓에 디테일 부분이 아쉬운 건 어쩔 수 없는 부분....
+
+여유를 두고 작업했다면 구조적으로 이것저것 더 시도해 봤을 것 같네요.</p>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="07. 패키지 박스" data-section="09" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">07. 패키지 박스</h2>
+     <p class="credit-body">금년도 시그의 최대 난관.</p>
+     <div class="credit-image"><img data-src="13.png" alt="" hidden></div>
+     <p class="credit-body">처음에는 그냥 일반 단상자로 제작하려고 했는데
+제품을 열었을 때 내부 구성품들이 바로 보이는 구조를 원해서 G형 박스로 변경했습니다.</p>
+     <div class="credit-image"><img data-src="14.png" alt="" hidden></div>
+     <p class="credit-body">코팅은 뒷감당 생각도 안 하고 내가 좋아하는 벨벳 코팅으로 진행.
+역시 촉감은 어디 견줄 데가 없으나 단가 역시 견줄 데가 없었기 때문에 패키지 박스 외에는 적용하지 못했습니다.
+
+하지만 시그를 받아보셨을 때 가장 먼저 접하게 되는 부분이
+패키지 박스인 만큼 이 부분은 그냥 감행.</p>
+     <div class="credit-image"><img data-src="15.png" alt="" hidden></div>
+     <p class="credit-body">발주까지 마치면 모든 문제가 해결될 줄 알았는데
+조립해 놓은 박스가 다음 날 스스로 해체되어 있는 사태가 발생했습니다.
+
+300g 용지의 복원력을 기존 양면테이프의 접착력이 버티지 못했던 것으로 추정.
+
+결국 공업용 양면테이프를 새로 사게 되엇답니다......(개비쌈)
+
+이번 시그를 제작하면서 가장 많은 시행착오를 겪었고,
+그만큼 새롭게 알게 된 것도 많았던 구성품이라 개인적으로 꽤 애정이 가네요</p>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="08. 로고" data-section="10" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">08. 로고</h2>
+     <div class="credit-image"><img data-src="16.png" alt="" hidden></div>
+     <p class="credit-body">이전부터 별다른 생각 없이 에픽하이의 공식 로고를 작업에 사용해 왔는데요.
+
+아무리 수익성이 없고 공동구매의 성격을 띠는 굿즈라 해도
+엄연히 권리가 있는 로고를 제가 지속적으로 사용하는 게 맞는 일일까 싶어서 별도의 로고를 제작했습니다.</p>
+     <div class="credit-image"><img data-src="16-1.png" alt="" hidden></div>
+     <p class="credit-body">초기 아이디어가 정확히 어디서 나왔는지는 기억이 잘 안 나는데
+아마 일을 하다 문득 되감기 버튼이 좀 K랑 닮았네? 싶었던 것 같습니다.
+
+그걸 시작으로 음악 재생 UI에서 사용되는 기호들을 타이포그래피에 접목하는 방향으로 작업.
+
+금년도 시그는 구성품 제작 도중 로고 작업이 이루어졌기 때문에
+기존 공식 로고와 신규 로고가 혼재되어 있습니다.</p>
+     <div class="credit-image"><img data-src="16-2.png" alt="" hidden></div>
+     <p class="credit-body">아마 다음 시그를 제작하게 된다면 공식 로고의 사용은 최대한 지양하고
+별도로 제작한 로고를 활용하는 방향으로 작업하지 않을까 싶네요.</p>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="09. 포장" data-section="11" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">09. 포장</h2>
+     <div class="credit-image"><img data-src="17.png" alt="" hidden></div>
+     <p class="credit-body">패키지 박스에 구성품을 넣어보니 너무 띨롱...느낌이 강해
+내/외부 포장도 추가
+이왕 패키지 내부에서 비닐 소재의 사용을 최대한 줄이고자 했으니
+외부 포장까지 어느 정도 통일하면 좋겠다고 생각했습니다.
+
+내부 포장지는 스티커 재질과 유사한 모카 컬러,
+씰링 스티커는 메인 컬러 중 하나인 딥레드로 결정
+
+이런 식으로 하나씩 추가하다 보니 당초 예상했던 제작비와는 상당히 멀어졌지만
+
+뭐... 이왕 하는 거....^^</p>
+     <div class="credit-image"><img data-src="17-1.png" alt="" hidden></div>
+     <p class="credit-body">이번년도 포장업무에도 역시 의리의 칭긔들이 도움주셨습니다
+오후 3시에 시작해서 호딱 끝내고 저녁먹으려했는데
+엄...새벽 2시에 끝이 낫어요</p>
+     <div class="credit-image"><img data-src="17-2.png" alt="" hidden></div>
+     <p class="credit-body">한명은 8시간이상 그 자리에 가만히.앉아 박스만 접었고
+한명은 천장끝까지 택배박스를 쌓았고
+한명은 영원히 구성품을 넣었답니다...
+
+항상 인건비도 안나오는 작업 같이 해주는 친구들아
+하나둘셋 고마워~!</p>
+    </div>
+   </div>
+  </section>
+  <section class="panel credit" aria-label="10. 마치며" data-section="12" aria-hidden="true" inert>
+   <div class="credit-scroll">
+    <div class="credit-content">
+     <h2 class="credit-title">10. 마치며</h2>
+     <p class="credit-body">에픽하이와 함께한 26년도 슬슬 마무리가 되어가네요.
+언제나 그랬듯 그렇게 행복하지도 불행하지도 않은 1년이었지만
+에픽하이가 있어 하루하루 사는 재미가 생겼던 것 같습니다
+
+사랑하는 사람을 위해 사랑하는 일을 할 수 있는게
+얼마나 행복한 일인지 너무 잘 알고있기에
+항상 같은 자리에서 오로지 에픽하이의 행복만을 위해 존재하고싶습니다
+
+이번 시즌그리팅에 관심가져주시고, 응원해주신 분들께 정말 감사드립니다.
+여러분의 27년에도 에픽하이와 함께 영원한 햇살이 깃들기를 기도하겠습니다.</p>
+     <div class="credit-image"><img data-src="ending.png" alt="" hidden></div>
+     <h2 class="credit-title">Special thanks to</h2>
+     <p class="credit-body">원럽
+픽콘
+1023
+
+EPIK HIGH</p>
+    </div>
+   </div>
+  </section>
+ </div>
+</main>
+<dialog id="original-viewer" aria-label="시크릿 포스터 원본">
+ <div class="original-toolbar">
+  <button id="original-zoom" type="button" disabled>원본 크기</button>
+  <button id="original-close" type="button" aria-label="원본 이미지 닫기">✕</button>
+ </div>
+ <div class="original-stage">
+  <div id="original-placeholder"></div>
+  <img id="original-view-image" alt="시크릿 포스터 원본" hidden>
+ </div>
+</dialog>
 <script>
+const viewport=document.querySelector('#viewport');
+const track=document.querySelector('#track');
+const panels=[...track.querySelectorAll('.panel')];
+let current=0, unlocked=false, moving=false, motionTimer;
+let wheelTotal=0,wheelSign=0,wheelMode=null,wheelEnd;
+let pointer=null,touch=null;
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function finishMotion(){
+ clearTimeout(motionTimer);moving=false;
+}
+function moveTo(next){
+ if(!unlocked||moving||next<1||next>=panels.length||next===current)return;
+ const from=current;
+ panels.forEach((panel,i)=>{
+  panel.classList.remove('entering','entering-back','leaving');
+  panel.inert=i!==next;
+  panel.setAttribute('aria-hidden',String(i!==next));
+ });
+ panels[from].classList.add('leaving');
+ const incoming=panels[next];
+ if(next>from)incoming.scrollTop=0;
+ preparePanelLines(incoming);
+ // Restart the entrance on every visit. The entire panel travels up, with
+ // a small independent settling motion on the artwork and paragraph.
+ void incoming.offsetWidth;
+ incoming.classList.add(next>from?'entering':'entering-back');
+ current=next;
+ moving=true;
+ track.style.transform='translate3d(0,'+(-100*current)+'%,0)';
+ if(reduced.matches){finishMotion();return;}
+ motionTimer=setTimeout(finishMotion,1320);
+ beginLineReveal(incoming);
+}
+function unlock(){
+ unlocked=true;
+ viewport.classList.add('unlocked');
+ viewport.focus({preventScroll:true});
+ moveTo(1);
+}
+function nextSection(direction){moveTo(current+direction)}
+
+// Measure actual browser-wrapped rows, including automatic Korean wrapping.
+const lineBlocks=new WeakMap();
+let revealFrame=0,revealEpoch=0,revealEarliest=0,revealUntil=0,resizeTimer=0,lastLineLayout="";
+
+function groupVisualRows(text,rectFor,lineHeight){
+ let firstTop=null;
+ const rows=new Map();
+ for(let i=0;i<text.length;i++){
+  if(text[i]==='\n'||text[i]==='\r')continue;
+  const rect=rectFor(i);
+  if(!rect||rect.height<=0)continue;
+  if(firstTop===null)firstTop=rect.top;
+  const row=Math.max(0,Math.round((rect.top-firstTop)/lineHeight));
+  rows.set(row,(rows.get(row)||'')+text[i]);
+ }
+ return [...rows].map(([row,value])=>({row,text:value.trim()})).filter(item=>item.text.length>0);
+}
+
+function preparePanelLines(panel){
+ if(!panel||reduced.matches)return;
+ panel.querySelectorAll('.credit-title,.credit-body').forEach(block=>{
+  let record=lineBlocks.get(block);
+  if(!record){
+   const source=document.createElement('span');
+   source.className='credit-line-source';
+   source.textContent=block.textContent;
+   block.replaceChildren(source);
+   record={source,layer:null};
+   lineBlocks.set(block,record);
+  }
+  record.layer?.remove();
+  block.classList.remove('credit-line-ready');
+  const source=record.source;
+  const node=source.firstChild;
+  if(!node||!node.length)return;
+  const lineHeight=parseFloat(getComputedStyle(block).lineHeight);
+  if(!Number.isFinite(lineHeight)||lineHeight<=0)return;
+  // The source remains in flow and accessible; a visual-only overlay
+  // duplicates each measured row, so its animation never changes wrapping.
+  const range=document.createRange();
+  const rows=groupVisualRows(node.textContent,i=>{
+   range.setStart(node,i);range.setEnd(node,i+1);
+   const rects=range.getClientRects();
+   return rects.length?rects[0]:null;
+  },lineHeight);
+  if(!rows.length)return;
+  const layer=document.createElement('span');
+  layer.className='credit-line-layer';
+  layer.setAttribute('aria-hidden','true');
+  for(const item of rows){
+   const row=document.createElement('span');
+   row.className='credit-line';
+   row.style.top=item.row*lineHeight+'px';
+   row.style.height=lineHeight+'px';
+   const ink=document.createElement('span');
+   ink.className='credit-line-ink';
+   ink.textContent=item.text;
+   row.append(ink);layer.append(row);
+  }
+  block.append(layer);
+  record.layer=layer;
+  block.classList.add('credit-line-ready');
+ });
+}
+
+function revealVisibleRows(panel){
+ if(reduced.matches||panel!==panels[current])return;
+ const viewportRect=viewport.getBoundingClientRect();
+ const panelRect=panel.getBoundingClientRect();
+ const top=Math.max(viewportRect.top,panelRect.top);
+ const bottom=Math.min(viewportRect.bottom,panelRect.bottom);
+ const rows=[];
+ panel.querySelectorAll('.credit-line:not(.is-visible)').forEach(row=>{
+  const r=row.getBoundingClientRect();
+  // Reveal only once the row is visibly inside the current scrolling panel.
+  if(Math.min(bottom,r.bottom)-Math.max(top,r.top)>=Math.min(r.height*.25,8))rows.push({row,y:r.top});
+ });
+ rows.sort((a,b)=>a.y-b.y);
+ rows.forEach(({row},i)=>{
+  row.style.setProperty('--line-delay',i*65+'ms');
+  row.classList.add('is-visible');
+ });
+}
+
+function queueLineReveal(){
+ if(revealFrame||!unlocked||reduced.matches)return;
+ const epoch=revealEpoch;
+ function tick(now){
+  revealFrame=0;
+  if(epoch!==revealEpoch||!unlocked||reduced.matches)return;
+  if(now>=revealEarliest)revealVisibleRows(panels[current]);
+  // Follow the moving panel during the entrance animation; later only
+  // scroll events schedule another frame.
+  if(now<revealUntil)revealFrame=requestAnimationFrame(tick);
+ }
+ revealFrame=requestAnimationFrame(tick);
+}
+function lineLayoutKey(panel){
+ const block=panel.querySelector('.credit-body,.credit-title');
+ if(!block)return '';
+ const style=getComputedStyle(block);
+ return [block.clientWidth,style.fontSize,style.lineHeight].join('|');
+}
+function beginLineReveal(panel){
+ lastLineLayout=lineLayoutKey(panel);
+ revealEpoch++;
+ if(revealFrame)cancelAnimationFrame(revealFrame);
+ revealFrame=0;
+ const now=performance.now();
+ revealEarliest=now+365;
+ revealUntil=now+1450;
+ queueLineReveal();
+}
+function refreshActiveLines(force=false){
+ if(!unlocked||reduced.matches)return;
+ const panel=panels[current],layout=lineLayoutKey(panel);
+ if(!force&&layout===lastLineLayout){queueLineReveal();return;}
+ lastLineLayout=layout;
+ preparePanelLines(panel);
+ if(!moving)revealEarliest=0;
+ revealUntil=performance.now()+500;
+ queueLineReveal();
+}
+panels.filter(panel=>panel.classList.contains('credit')).forEach(panel=>{
+ panel.addEventListener('scroll',()=>{if(panel===panels[current])queueLineReveal();},{passive:true});
+});
+window.addEventListener('resize',()=>{
+ clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>refreshActiveLines(false),160);
+});
+if(document.fonts){
+ document.fonts.ready.then(()=>refreshActiveLines(true));
+
+}
+
+// Native scrolling inside each panel. Only a NEW gesture that starts
+// at the edge may advance; arriving at the edge during a scroll never does.
+const edgeTolerance=3;
+function atEdge(panel,direction){
+ return direction>0
+  ? panel.scrollTop+panel.clientHeight>=panel.scrollHeight-edgeTolerance
+  : panel.scrollTop<=edgeTolerance;
+}
+function resetWheel(){
+ wheelTotal=0;wheelSign=0;wheelMode=null;
+}
+viewport.addEventListener('wheel',e=>{
+ if(!unlocked)return;
+ e.preventDefault();
+ if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+ const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?viewport.clientHeight:1);
+ if(!dy)return;
+ const sign=Math.sign(dy),panel=panels[current];
+ clearTimeout(wheelEnd);
+ wheelEnd=setTimeout(resetWheel,190);
+ if(wheelSign!==sign){wheelTotal=0;wheelMode=null;wheelSign=sign;}
+ if(moving){wheelMode='consumed';return;}
+ if(wheelMode==='consumed')return;
+ if(wheelMode===null)wheelMode=atEdge(panel,sign)?'section':'scroll';
+ if(wheelMode==='scroll'){
+  panel.scrollTop+=dy;
+  return;
+ }
+ wheelTotal+=Math.abs(dy);
+ if(wheelTotal>=35){wheelMode='consumed';nextSection(sign);}
+},{passive:false});
+
+// Touch stays native for smooth reading and momentum. Remember the edge
+// at touch START, so the same swipe that reaches the bottom cannot skip.
+viewport.addEventListener('touchstart',e=>{
+ if(!unlocked||moving||e.touches.length!==1){touch=null;return;}
+ const t=e.touches[0],panel=panels[current];
+ touch={id:t.identifier,x:t.clientX,y:t.clientY,section:current,
+        top:atEdge(panel,-1),bottom:atEdge(panel,1)};
+},{passive:true});
+viewport.addEventListener('touchend',e=>{
+ if(!touch)return;
+ const t=[...e.changedTouches].find(t=>t.identifier===touch.id);
+ if(!t)return;
+ const start=touch;touch=null;
+ if(moving||start.section!==current)return;
+ const dy=t.clientY-start.y,dx=t.clientX-start.x;
+ if(Math.abs(dy)<42||Math.abs(dy)<=Math.abs(dx)*1.15)return;
+ const direction=dy<0?1:-1;
+ if((direction>0?start.bottom:start.top)&&atEdge(panels[current],direction))nextSection(direction);
+},{passive:true});
+viewport.addEventListener('touchcancel',()=>{touch=null},{passive:true});
+
+// Mouse drag is also supported on desktop; touch and pen use native scroll.
+viewport.addEventListener('pointerdown',e=>{
+ if(!unlocked||moving||!e.isPrimary||e.button!==0||e.pointerType!=='mouse'||e.target.closest('.original-trigger'))return;
+ const panel=panels[current];
+ pointer={id:e.pointerId,x:e.clientX,y:e.clientY,section:current,
+          startScroll:panel.scrollTop,top:atEdge(panel,-1),bottom:atEdge(panel,1),mode:null};
+ try{viewport.setPointerCapture(e.pointerId)}catch{}
+});
+viewport.addEventListener('pointermove',e=>{
+ if(!pointer||e.pointerId!==pointer.id)return;
+ const dy=e.clientY-pointer.y,dx=e.clientX-pointer.x;
+ if(pointer.mode===null&&Math.abs(dy)>8&&Math.abs(dy)>Math.abs(dx)){
+  const direction=dy<0?1:-1;
+  pointer.mode=(direction>0?pointer.bottom:pointer.top)?'section':'scroll';
+ }
+ if(pointer.mode==='scroll')panels[current].scrollTop=pointer.startScroll-dy;
+});
+viewport.addEventListener('pointerup',e=>{
+ if(!pointer||e.pointerId!==pointer.id)return;
+ const start=pointer;pointer=null;
+ const dy=e.clientY-start.y,dx=e.clientX-start.x;
+ if(start.section!==current||start.mode==='scroll'||Math.abs(dy)<42||Math.abs(dy)<=Math.abs(dx)*1.15)return;
+ const direction=dy<0?1:-1;
+ if((direction>0?start.bottom:start.top)&&atEdge(panels[current],direction))nextSection(direction);
+});
+viewport.addEventListener('pointercancel',()=>{pointer=null});
+viewport.addEventListener('lostpointercapture',()=>{pointer=null});
+document.addEventListener('keydown',e=>{
+ if(!unlocked||document.querySelector('#original-viewer').open)return;
+ const positive=['ArrowDown','PageDown',' '],negative=['ArrowUp','PageUp'];
+ if(!positive.includes(e.key)&&!negative.includes(e.key))return;
+ e.preventDefault();
+ if(moving)return;
+ const direction=positive.includes(e.key)?1:-1,panel=panels[current];
+ if(atEdge(panel,direction)){if(!e.repeat)nextSection(direction);}
+ else panel.scrollTop+=direction*(e.key.startsWith('Arrow')?80:panel.clientHeight*.8);
+});
+
+// The mosaic thumbnail opens its real original, without changing the section.
+const originalViewer=document.querySelector('#original-viewer');
+const originalImage=document.querySelector('#original-view-image');
+const originalPlaceholder=document.querySelector('#original-placeholder');
+const originalStage=originalViewer.querySelector('.original-stage');
+const originalZoom=document.querySelector('#original-zoom');
+let zoomed=false;
+function setOriginalZoom(value){
+ zoomed=value;
+ originalStage.classList.toggle('zoomed',value);
+ originalZoom.textContent=value?'화면 맞춤':'원본 크기';
+ if(!value){originalStage.scrollTop=0;originalStage.scrollLeft=0;}
+}
+function openOriginal(file){
+ originalImage.hidden=true;originalPlaceholder.hidden=false;originalZoom.disabled=true;
+ setOriginalZoom(false);
+ originalViewer.showModal();
+ // Fetch on demand since the mosaic may be much larger than the thumbnail.
+ originalImage.src='./img/'+file;
+ if(originalImage.complete&&originalImage.naturalWidth>0){
+  originalImage.hidden=false;originalPlaceholder.hidden=true;originalZoom.disabled=false;
+ }
+}
+originalImage.addEventListener('load',()=>{
+ originalImage.hidden=false;originalPlaceholder.hidden=true;originalZoom.disabled=false;
+});
+originalImage.addEventListener('error',()=>{
+ originalImage.hidden=true;originalPlaceholder.hidden=false;originalZoom.disabled=true;
+});
+originalZoom.addEventListener('click',()=>{if(!originalImage.hidden)setOriginalZoom(!zoomed);});
+originalImage.addEventListener('click',()=>{if(!originalImage.hidden)setOriginalZoom(!zoomed);});
+document.querySelector('#original-close').addEventListener('click',()=>originalViewer.close());
+document.querySelectorAll('[data-original]').forEach(button=>{
+ button.addEventListener('click',()=>{if(!moving)openOriginal(button.dataset.original);});
+});
+
+// Actual images can simply be uploaded alongside this HTML.
+// Until then a pure white CSS placeholder stays visible.
+document.querySelectorAll('img[data-src]').forEach(img=>{
+ img.addEventListener('load',()=>{
+  // Asset canvas convention: 1080 source pixels = 100% of the text column.
+  // Smaller files keep their proportional width; larger files are capped.
+  const width=Math.min(100,img.naturalWidth/1080*100);
+  const box=img.parentElement;
+  box.style.setProperty('--image-width',width+'%');
+  box.style.aspectRatio=img.naturalWidth+' / '+img.naturalHeight;
+  box.style.background='transparent';
+  img.hidden=false;
+  // An image may load after unlock; update visibility for text now in view.
+  queueLineReveal();
+ });
+ img.addEventListener('error',()=>{img.hidden=true});
+ img.src='./img/'+img.dataset.src;
+});
+
 const form=document.querySelector('#lock');
 const fields=[...form.querySelectorAll('input')];
-let timer, busy=false;
+let busy=false;
 function check(){
- clearTimeout(timer);
  if(busy||!fields.every(f=>f.value.length))return;
  const values=fields.map(f=>f.value);
- if(values.join(',')==='1,2,5,10'){
-  busy=true;sessionStorage.setItem('sg2027-unlocked','1');location.href='./secret.html';return;
+ if(values.join('')==='12510'){
+  busy=true;fields.forEach(f=>f.readOnly=true);document.activeElement?.blur();sessionStorage.setItem('sg2027-unlocked','1');unlock();return;
  }
  busy=true;fields.forEach(f=>f.readOnly=true);form.classList.add('shake');
  setTimeout(()=>{fields.forEach(f=>{f.value='';f.readOnly=false});form.classList.remove('shake');busy=false;fields[0].focus();},460);
 }
-function schedule(){clearTimeout(timer);if(fields.every(f=>f.value))timer=setTimeout(check,1000)}
 fields.forEach((f,i)=>{
  f.addEventListener('input',()=>{
   if(busy)return;
-  f.value=f.value.replace(/[^0-9]/g,'').slice(0,2);
-  clearTimeout(timer);
-  // 0 and 1 can be the first digit of a two-digit month; wait for the next digit.
-  if(i<3 && (f.value.length===2 || /^[2-9]$/.test(f.value)))fields[i+1].focus();
-  else if(i<3 && f.value==='1')timer=setTimeout(()=>{if(document.activeElement===f)fields[i+1].focus();},550);
-  if(fields.every(x=>x.value)){clearTimeout(timer);schedule()}
+  f.value=f.value.replace(/[^0-9]/g,'').slice(0,1);
+   if(i<fields.length-1 && f.value)fields[i+1].focus();
+  check();
+ });
+ f.addEventListener('paste',e=>{
+  if(busy)return;
+  const digits=(e.clipboardData?.getData('text')||'').replace(/[^0-9]/g,'');
+  if(!digits)return;
+  e.preventDefault();
+  const start=digits.length===fields.length?0:i;
+  const count=Math.min(digits.length,fields.length-start);
+  for(let j=0;j<count;j++)fields[start+j].value=digits[j];
+  fields[Math.min(start+count,fields.length-1)].focus();
+  check();
  });
  f.addEventListener('keydown',e=>{
   if(busy)return;
-  if(e.key==='Backspace'&&!f.value&&i>0){e.preventDefault();fields[i-1].focus();fields[i-1].value='';clearTimeout(timer)}
+  if(e.key==='Backspace'&&!f.value&&i>0){e.preventDefault();fields[i-1].focus();fields[i-1].value=''}
   if(e.key==='ArrowLeft'&&i>0&&f.selectionStart===0)fields[i-1].focus();
-  if(e.key==='ArrowRight'&&i<3&&f.selectionStart===f.value.length)fields[i+1].focus();
-  if(e.key==='Enter'){e.preventDefault();if(fields.every(x=>x.value))check();else if(i<3&&f.value)fields[i+1].focus()}
+  if(e.key==='ArrowRight'&&i<fields.length-1&&f.selectionStart===f.value.length)fields[i+1].focus();
+  if(e.key==='Enter'){e.preventDefault();if(fields.every(x=>x.value))check();else if(i<fields.length-1&&f.value)fields[i+1].focus()}
  });
  f.addEventListener('focus',()=>f.select());
 });
 form.addEventListener('submit',e=>{e.preventDefault();check()});
+
 </script>
 </body>
 </html>
