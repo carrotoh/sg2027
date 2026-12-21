@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title> </title>
-<link rel="preload" href="./DeltaDotumKR.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="./DeltaDotumKR.woff2?v=20261221" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:"DeltaDotumKR";src:url("./DeltaDotumKR.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"DeltaDotumKR";src:url("./DeltaDotumKR.woff2?v=20261221") format("woff2"),url("./DeltaDotumKR.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
 :root{
   color-scheme:dark;
   --bg:#224140;
@@ -18,7 +18,7 @@
   --ease:cubic-bezier(.22,.76,.22,1);
 }
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
+html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
 #viewport{position:fixed;inset:0;width:100%;height:100%;height:100dvh;overflow:hidden;outline:none}
 #viewport.unlocked{touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #track{height:100%;width:100%;transform:translate3d(0,0,0);transition:transform var(--duration) var(--ease);will-change:transform}
@@ -41,9 +41,10 @@ form.shake{animation:shake .44s ease-in-out}
 .credit-title,.credit-body{position:relative}
 .credit-line-source{display:block;white-space:inherit}
 .credit-line-ready .credit-line-source{color:transparent}
-.credit-line-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;white-space:normal}
+.credit-line-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;white-space:inherit}
 .credit-line{position:absolute;left:0;right:0;overflow:hidden}
-.credit-line-ink{display:block;white-space:nowrap;line-height:inherit;color:var(--text);opacity:0;transform:translate3d(0,100%,0)}
+.credit-line-ink{position:absolute;inset:0;display:block;white-space:inherit;line-height:inherit;color:var(--text);opacity:0;transform:translate3d(0,100%,0)}
+.credit-line-copy{position:absolute;left:0;right:0;display:block;white-space:inherit;overflow-wrap:inherit;word-break:inherit;color:var(--text)}
 .credit-line.is-visible .credit-line-ink{animation:credit-line-rise 460ms cubic-bezier(.2,.7,.2,1) var(--line-delay,0ms) both}
 @keyframes credit-line-rise{from{opacity:0;transform:translate3d(0,100%,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 @media(prefers-reduced-motion:reduce){.credit-line-ready .credit-line-source{color:inherit}.credit-line-layer{display:none}}
@@ -472,20 +473,6 @@ function nextSection(direction){moveTo(current+direction)}
 const lineBlocks=new WeakMap();
 let revealFrame=0,revealEpoch=0,revealEarliest=0,revealUntil=0,resizeTimer=0,lastLineLayout="";
 
-function groupVisualRows(text,rectFor,lineHeight){
- let firstTop=null;
- const rows=new Map();
- for(let i=0;i<text.length;i++){
-  if(text[i]==='\n'||text[i]==='\r')continue;
-  const rect=rectFor(i);
-  if(!rect||rect.height<=0)continue;
-  if(firstTop===null)firstTop=rect.top;
-  const row=Math.max(0,Math.round((rect.top-firstTop)/lineHeight));
-  rows.set(row,(rows.get(row)||'')+text[i]);
- }
- return [...rows].map(([row,value])=>({row,text:value.trim()})).filter(item=>item.text.length>0);
-}
-
 function preparePanelLines(panel){
  if(!panel||reduced.matches)return;
  panel.querySelectorAll('.credit-title,.credit-body').forEach(block=>{
@@ -505,27 +492,26 @@ function preparePanelLines(panel){
   if(!node||!node.length)return;
   const lineHeight=parseFloat(getComputedStyle(block).lineHeight);
   if(!Number.isFinite(lineHeight)||lineHeight<=0)return;
-  // The source remains in flow and accessible; a visual-only overlay
-  // duplicates each measured row, so its animation never changes wrapping.
-  const range=document.createRange();
-  const rows=groupVisualRows(node.textContent,i=>{
-   range.setStart(node,i);range.setEnd(node,i+1);
-   const rects=range.getClientRects();
-   return rects.length?rects[0]:null;
-  },lineHeight);
-  if(!rows.length)return;
+  // Use native layout for every line instead of joining individually
+  // measured characters (WebKit can return an adjacent character's rect
+  // at soft wraps). Each animated window shows the exact corresponding
+  // strip of the original paragraph, preserving spacing and Korean wraps.
+  const lineCount=Math.max(1,Math.round(source.getBoundingClientRect().height/lineHeight));
   const layer=document.createElement('span');
   layer.className='credit-line-layer';
   layer.setAttribute('aria-hidden','true');
-  for(const item of rows){
+  for(let i=0;i<lineCount;i++){
    const row=document.createElement('span');
    row.className='credit-line';
-   row.style.top=item.row*lineHeight+'px';
+   row.style.top=i*lineHeight+'px';
    row.style.height=lineHeight+'px';
    const ink=document.createElement('span');
    ink.className='credit-line-ink';
-   ink.textContent=item.text;
-   row.append(ink);layer.append(row);
+   const copy=document.createElement('span');
+   copy.className='credit-line-copy';
+   copy.style.top=(-i*lineHeight)+'px';
+   copy.textContent=source.textContent;
+   ink.append(copy);row.append(ink);layer.append(row);
   }
   block.append(layer);
   record.layer=layer;
@@ -598,8 +584,10 @@ window.addEventListener('resize',()=>{
  clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>refreshActiveLines(false),160);
 });
 if(document.fonts){
+ // Explicitly request the small webfont before or during unlock.
+ document.fonts.load('400 16px "DeltaDotumKR"', '아직 오지 않은 날들을 위하여').then(()=>refreshActiveLines(true)).catch(()=>{});
  document.fonts.ready.then(()=>refreshActiveLines(true));
-
+ document.fonts.addEventListener?.('loadingdone',()=>refreshActiveLines(true));
 }
 
 // Native scrolling inside each panel. Only a NEW gesture that starts
