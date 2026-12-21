@@ -40,14 +40,15 @@ form.shake{animation:shake .44s ease-in-out}
 /* Animate individual visual lines without changing the original paragraph layout. */
 .credit-title,.credit-body{position:relative}
 .credit-line-source{display:block;white-space:inherit}
-.credit-line-ready .credit-line-source{color:transparent}
+.credit-line-ready .credit-line-source{-webkit-clip-path:inset(0 0 calc(100% - var(--credit-shown,0px)) 0);clip-path:inset(0 0 calc(100% - var(--credit-shown,0px)) 0)}
 .credit-line-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;white-space:inherit}
 .credit-line{position:absolute;left:0;right:0;overflow:hidden}
 .credit-line-ink{position:absolute;inset:0;display:block;white-space:inherit;line-height:inherit;color:var(--text);opacity:0;transform:translate3d(0,100%,0)}
 .credit-line-copy{position:absolute;left:0;right:0;display:block;white-space:inherit;overflow-wrap:inherit;word-break:inherit;color:var(--text)}
+.credit-line.is-finished{visibility:hidden}
 .credit-line.is-visible .credit-line-ink{animation:credit-line-rise 460ms cubic-bezier(.2,.7,.2,1) var(--line-delay,0ms) both}
 @keyframes credit-line-rise{from{opacity:0;transform:translate3d(0,100%,0)}to{opacity:1;transform:translate3d(0,0,0)}}
-@media(prefers-reduced-motion:reduce){.credit-line-ready .credit-line-source{color:inherit}.credit-line-layer{display:none}}
+@media(prefers-reduced-motion:reduce){.credit-line-ready .credit-line-source{color:inherit;-webkit-clip-path:none;clip-path:none}.credit-line-layer{display:none}}
 
 /* The title is the only image aligned to the center. */
 .title-credit .credit-image{align-self:center;max-height:calc(100dvh - 100px)}
@@ -57,7 +58,7 @@ form.shake{animation:shake .44s ease-in-out}
 #original-viewer{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;background:#101c1b;color:white;overscroll-behavior:none}
 #original-viewer::backdrop{background:#101c1b}
 #original-viewer[open]{display:flex;flex-direction:column}
-.original-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
+.original-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
 .original-toolbar button{appearance:none;border:0;background:transparent;color:white;font:400 16px/1.2 Arial,sans-serif;padding:10px;cursor:pointer}
 .original-toolbar button:focus-visible{outline:1px solid white}
 .original-stage{overflow:auto;flex:1;min-height:0;padding:12px;touch-action:pan-x pan-y pinch-zoom}
@@ -245,7 +246,7 @@ Eternity만 불어인 Eternité로 변경했어요.
    <div class="credit-scroll">
     <div class="credit-content">
      <h2 class="credit-title">04. 시크릿 포스터</h2>
-     <button type="button" class="credit-image original-trigger" data-original="09_1.png" aria-label="시크릿 포스터 원본 이미지 열기"><img data-src="09.png" alt="시크릿 포스터" hidden></button>
+     <button type="button" class="credit-image original-trigger" data-original="09.png" aria-label="시크릿 포스터 원본 이미지 열기"><img data-src="09.png" alt="시크릿 포스터" hidden></button>
      <p class="credit-body credit-note">* 터치하면 원본 사이즈의 이미지를 확인하실 수 있습니다.</p>
      <p class="credit-body">현재까지 촬영한 대략 1,200장의 사진을 명도별로 분류한 뒤
 그리드 안에 박규봉의 형태가 나오도록 배치하는 방식으로 제작했습니다.
@@ -418,7 +419,6 @@ EPIK HIGH</p>
 </main>
 <dialog id="original-viewer" aria-label="시크릿 포스터 원본">
  <div class="original-toolbar">
-  <button id="original-zoom" type="button" disabled>원본 크기</button>
   <button id="original-close" type="button" aria-label="원본 이미지 닫기">✕</button>
  </div>
  <div class="original-stage">
@@ -487,6 +487,9 @@ function preparePanelLines(panel){
   }
   record.layer?.remove();
   block.classList.remove('credit-line-ready');
+  block.style.removeProperty('--credit-shown');
+  record.layer=null;
+  record.done=-1;
   const source=record.source;
   const node=source.firstChild;
   if(!node||!node.length)return;
@@ -496,13 +499,14 @@ function preparePanelLines(panel){
   // measured characters (WebKit can return an adjacent character's rect
   // at soft wraps). Each animated window shows the exact corresponding
   // strip of the original paragraph, preserving spacing and Korean wraps.
-  const lineCount=Math.max(1,Math.round(source.getBoundingClientRect().height/lineHeight));
+  const lineCount=Math.max(1,Math.ceil((source.getBoundingClientRect().height-.5)/lineHeight));
   const layer=document.createElement('span');
   layer.className='credit-line-layer';
   layer.setAttribute('aria-hidden','true');
   for(let i=0;i<lineCount;i++){
    const row=document.createElement('span');
    row.className='credit-line';
+   row.dataset.line=String(i);
    row.style.top=i*lineHeight+'px';
    row.style.height=lineHeight+'px';
    const ink=document.createElement('span');
@@ -515,8 +519,37 @@ function preparePanelLines(panel){
   }
   block.append(layer);
   record.layer=layer;
+  record.lineHeight=lineHeight;
+  record.lineCount=lineCount;
   block.classList.add('credit-line-ready');
  });
+}
+
+// Animated strips are temporary only. After each line completes, reveal
+// the actual native paragraph up to that line. Safari can drop composited
+// clipped strips when their transforms settle; the final text must never
+// depend on those strips. A fast scroll can reveal earlier rows as well.
+function finishCreditLine(row){
+ const layer=row.parentElement;
+ const block=layer?.parentElement;
+ if(!block||!row.isConnected)return;
+ const record=lineBlocks.get(block);
+ if(!record||record.layer!==layer)return;
+ const index=Number(row.dataset.line);
+ if(index<=record.done)return;
+ record.done=index;
+ if(index>=record.lineCount-1){
+  block.classList.remove('credit-line-ready');
+  block.style.removeProperty('--credit-shown');
+  layer.remove();
+  record.layer=null;
+  return;
+ }
+ block.style.setProperty('--credit-shown',((index+1)*record.lineHeight)+'px');
+ for(let i=0;i<=index;i++){
+  const item=layer.children[i];
+  if(item)item.classList.add('is-visible','is-finished');
+ }
 }
 
 function revealVisibleRows(panel){
@@ -535,6 +568,9 @@ function revealVisibleRows(panel){
  rows.forEach(({row},i)=>{
   row.style.setProperty('--line-delay',i*65+'ms');
   row.classList.add('is-visible');
+  row.addEventListener('animationend',()=>finishCreditLine(row),{once:true});
+  // Fallback even if Safari drops an animationend event.
+  setTimeout(()=>finishCreditLine(row),i*65+490);
  });
 }
 
@@ -686,31 +722,28 @@ const originalViewer=document.querySelector('#original-viewer');
 const originalImage=document.querySelector('#original-view-image');
 const originalPlaceholder=document.querySelector('#original-placeholder');
 const originalStage=originalViewer.querySelector('.original-stage');
-const originalZoom=document.querySelector('#original-zoom');
 let zoomed=false;
 function setOriginalZoom(value){
  zoomed=value;
  originalStage.classList.toggle('zoomed',value);
- originalZoom.textContent=value?'화면 맞춤':'원본 크기';
  if(!value){originalStage.scrollTop=0;originalStage.scrollLeft=0;}
 }
 function openOriginal(file){
- originalImage.hidden=true;originalPlaceholder.hidden=false;originalZoom.disabled=true;
+ originalImage.hidden=true;originalPlaceholder.hidden=false;
  setOriginalZoom(false);
  originalViewer.showModal();
  // Fetch on demand since the mosaic may be much larger than the thumbnail.
  originalImage.src='./img/'+file;
  if(originalImage.complete&&originalImage.naturalWidth>0){
-  originalImage.hidden=false;originalPlaceholder.hidden=true;originalZoom.disabled=false;
+  originalImage.hidden=false;originalPlaceholder.hidden=true;
  }
 }
 originalImage.addEventListener('load',()=>{
- originalImage.hidden=false;originalPlaceholder.hidden=true;originalZoom.disabled=false;
+ originalImage.hidden=false;originalPlaceholder.hidden=true;
 });
 originalImage.addEventListener('error',()=>{
- originalImage.hidden=true;originalPlaceholder.hidden=false;originalZoom.disabled=true;
+ originalImage.hidden=true;originalPlaceholder.hidden=false;
 });
-originalZoom.addEventListener('click',()=>{if(!originalImage.hidden)setOriginalZoom(!zoomed);});
 originalImage.addEventListener('click',()=>{if(!originalImage.hidden)setOriginalZoom(!zoomed);});
 document.querySelector('#original-close').addEventListener('click',()=>originalViewer.close());
 document.querySelectorAll('[data-original]').forEach(button=>{
